@@ -45,4 +45,4 @@ scripts/ha-traffic.sh https://<IP_balancejador> 20            # repartiment entr
 Cada versió del repositori té una etiqueta git (`v1.0.0`) que coincideix amb l'etiqueta de la imatge
 Docker (`elitecar/wordpress-sentiment:1.0.0`). Els secrets van sempre en fitxers `.env`, que no es versionen.
 
-Documentació: [plugin](docs/plugin.md) · [Dockerfile](docs/dockerfile.md) · [proves de test](docs/proves-test.md) · [alta disponibilitat](docs/ha-desplegament.md)
+Documentació: [plugin](docs/plugin.md) · [annex de codi](docs/annex-codi.md) · [Dockerfile](docs/dockerfile.md) · [proves de test](docs/proves-test.md) · [alta disponibilitat](docs/ha-desplegament.md)
