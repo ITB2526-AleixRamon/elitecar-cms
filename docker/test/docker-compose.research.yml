@@ -1,0 +1,8 @@
+# Només per a la comparativa de models (docs/proves-test.md, apartat C).
+# Publica Ollama a 127.0.0.1 de la MV: accessible des de la mateixa MV, mai des de fora.
+#   docker compose -f docker-compose.yml -f docker-compose.research.yml up -d ollama
+# En acabar, tornar a aplicar només docker-compose.yml.
+services:
+  ollama:
+    ports:
+      - "127.0.0.1:11434:11434"
