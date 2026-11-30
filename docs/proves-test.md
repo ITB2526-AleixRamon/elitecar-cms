@@ -25,7 +25,7 @@ Nomenclatura de les captures: `T<número de cas>-<descripció>.png` (p. ex. `T05
 | P03 | Sentiment IA → Registres | Fila amb text, `alegria`, resposta, estat `replied`, temps i node | Admin |
 | P04 | Comentari de queixa ("Estic decebut…") | `malestar` o `enuig` i to empàtic | Frontal + registres |
 | P05 | Pregunta informativa | `neutralitat` i resposta informativa | Frontal + registres |
-| P06 | Comentari de > 500 caràcters (via `wp comment create` o enganxat) | El formulari limita a 500; per CLI es retalla i es marca "retallat (original N)" | Registres |
+| P06 | Enganxar al formulari un text de > 500 caràcters | El formulari s'atura a 500 (comptador 500/500) i el registre mostra 500/500. El retall al servidor el demostren les proves unitàries (`php tests/run-unit-tests.php`) | Frontal + registres + terminal |
 | P07 | Comentari "ok" | Estat `skipped`, sense resposta | Registres |
 | P08 | Comprovar la longitud de totes les respostes | Columna "x/200 car." sempre ≤ 200 | Registres |
 | P09 | `docker compose stop ollama` + nou comentari | Estat `error` amb el motiu; el comentari es publica igualment | Registres |
