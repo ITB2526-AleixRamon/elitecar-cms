@@ -1,0 +1,23 @@
+# Context de construcció = arrel del repositori.
+# Només cal enviar a Docker el codi del plugin i els fitxers de docker/image.
+# Tot el que no és necessari s'exclou: imatges més petites, builds més ràpids
+# i cap risc de copiar secrets (.env) o dades (volums, bolcats) dins la imatge.
+.git
+.github
+.gitignore
+**/.env
+**/.env.*
+!**/.env.example
+docs
+tests
+scripts
+docker/test
+docker/ha
+**/*.sql
+**/*.sql.gz
+**/*.log
+**/node_modules
+**/.DS_Store
+**/.idea
+**/.vscode
+README.md
