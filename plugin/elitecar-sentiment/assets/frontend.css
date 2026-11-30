@@ -1,0 +1,20 @@
+/* Estil mínim per distingir la resposta automàtica al frontal. */
+.ecs-auto-reply > article,
+.ecs-auto-reply .comment-body,
+.ecs-auto-reply .wp-block-comment-content {
+	border-left: 3px solid #1d6fb8;
+	padding-left: 0.75rem;
+}
+.ecs-badge {
+	display: inline-block;
+	margin: 0.4rem 0 0;
+	padding: 0.1rem 0.5rem;
+	font-size: 0.8em;
+	border-radius: 4px;
+	background: #e8f1fa;
+	color: #134a7c;
+}
+.ecs-badge[data-sentiment="malestar"],
+.ecs-badge[data-sentiment="enuig"] { background: #fbeaea; color: #7c1d1d; }
+.ecs-badge[data-sentiment="alegria"] { background: #e9f7ec; color: #1d5e2c; }
+.ecs-counter { margin: 0.2rem 0 0; font-size: 0.8em; color: #646970; text-align: right; }
