@@ -1,0 +1,33 @@
+# =============================================================================
+#  SERVIDOR 4 · Servei d'IA (Ollama) compartit pels dos nodes CMS
+#  Arrencada:  docker compose --env-file ../.env up -d
+#  Model:      docker compose --env-file ../.env exec ollama ollama pull ${OLLAMA_MODEL}
+#  Ollama no té autenticació: el port només es publica a la IP interna i el
+#  tallafocs del host només ha d'acceptar els CMS (vegeu docs/ha-desplegament.md).
+# =============================================================================
+name: elitecar-ollama
+
+services:
+  ollama:
+    image: ollama/ollama:0.40.19
+    restart: unless-stopped
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_KEEP_ALIVE: 24h
+      # Dos nodes CMS poden demanar alhora: 2 peticions en paral·lel per model.
+      OLLAMA_NUM_PARALLEL: "2"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_MAX_QUEUE: "64"
+    ports:
+      - "${OLLAMA_IP}:11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  ollama_models:
