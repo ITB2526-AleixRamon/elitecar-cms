@@ -1,0 +1,25 @@
+# Secrets i configuració local: MAI al repositori
+.env
+**/.env
+!**/.env.example
+
+# Certificats i claus
+**/certs/*.crt
+**/certs/*.key
+**/certs/*.pem
+
+# Dades i volums
+**/mysql-data/
+**/db_data/
+**/uploads/
+*.sql
+*.sql.gz
+
+# Resultats generats
+model-comparison-*.csv
+*.log
+
+# Sistema i editors
+.DS_Store
+.idea/
+.vscode/
