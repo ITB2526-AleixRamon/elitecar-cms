@@ -19,6 +19,10 @@ una resposta. Cap text surt dels servidors d'Elite CAR (requisit RGPD de la Part
 | `tests/` | Proves unitàries, comparativa de models i simulador d'Ollama (només per a proves automàtiques) | Ex. 1-2 |
 | `docs/` | Documentació tècnica per a la memòria (en català) | Ex. 4 |
 
+## Requisits
+
+Docker Engine amb Compose v2, 4 vCPU i 8 GB de RAM (Ollama i el model fan servir fins a 3 GB). Sense GPU.
+
 ## Arrencada ràpida (MV de test)
 
 ```bash
@@ -43,6 +47,12 @@ Comprovació ràpida del plugin, sense Docker: `php tests/run-unit-tests.php` (3
 
 Documents de treball del grup per tancar l'entrega (en castellà; es poden treure del repositori un cop lliurat):
 [checklist d'entrega](docs/checklist-lliurament.md) · [informe final](docs/informe-final.md).
+
+## Estat
+
+Versió `1.1.0` provada a la MV de test amb `llama3.2:1b`: 32/32 proves unitàries i flux complet
+(captura, anàlisi i resposta publicada) amb el model real. Dades i limitacions a
+[`docs/proves-test.md`](docs/proves-test.md), bloc D.
 
 ## Versions
 

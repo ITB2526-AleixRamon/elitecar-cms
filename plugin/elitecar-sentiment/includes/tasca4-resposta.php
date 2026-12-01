@@ -3,7 +3,7 @@
  * TASCA 4 · Generació, desament i publicació de la resposta automàtica.
  *
  * La resposta es publica com a COMENTARI FILL del comentari original, de tipus
- * 'elitecar_ia_reply' (el tipus que la Tasca 1 ja ignorava a la v1.0.0). Així:
+ * 'elitecar_ia_reply', que la Tasca 1 ignora. Així:
  *  - es veu al frontal, a sota del comentari, amb el tema que hi hagi;
  *  - es distingeix d'un comentari humà sense consultar cap taula;
  *  - la Tasca 1 no la torna a capturar (cap bucle).

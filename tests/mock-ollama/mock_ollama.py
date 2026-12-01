@@ -59,9 +59,8 @@ class Handler(BaseHTTPRequestHandler):
         if "format" in req:  # crida d'anàlisi amb sortida estructurada
             label = "felicitat" if MODE == "garbage" else classify(user_text)
             out = json.dumps({"sentiment": label})
-        elif re.search(r"Sentiment detectat: |El comentario expresa ", prompt):  # crida de resposta
-            # Accepta el prompt antic (català) i l'actual (castellà) del plugin.
-            label = re.search(r"(?:Sentiment detectat:|El comentario expresa) ([^\s.]+)", prompt).group(1)
+        elif re.search(r"El comentario expresa ", prompt):  # crida de resposta
+            label = re.search(r"El comentario expresa ([^\s.]+)", prompt).group(1)
             replies = {
                 "alegria": "Ens fa molt feliç que l'experiència a Elite CAR hagi estat a l'altura. Us esperem a la propera concentració.",
                 "malestar": "Sentim que no hagi anat com esperaves. Escriu-nos per missatge privat i el teu entrenador de referència et contactarà avui mateix.",
