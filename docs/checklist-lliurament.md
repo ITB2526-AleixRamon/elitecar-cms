@@ -29,7 +29,7 @@ El repo ya reproduce vuestra carpeta `cms/` (mismo `default.conf`, mismo certifi
 2. Clonar el repo y usar su `cms/`:
    ```bash
    cd ~ && git clone https://github.com/ITB2526-AleixRamon/elitecar-cms.git
-   cd elitecar-cms && git checkout feat/ap04-v1      # o main cuando se fusione
+   cd elitecar-cms && git checkout main && git pull
    cp ~/cms/nginx/ssl/selfsigned.* cms/nginx/ssl/   # reutilizar vuestro certificado
    ```
 3. **Datos.** Comparad vuestro `docker-compose.yml` con `cms/docker-compose.yml`. Si vuestra BBDD estaba en una carpeta (p. ej. `./db_data`), movedla a `cms/mysql-data` o cambiad esa línea; si estaba en un volumen con nombre, lo más sencillo es restaurar el backup del paso 1 en el stack nuevo. Las contraseñas del `.env` tienen que ser las mismas que usó vuestro compose. La carpeta `cms/wordpress` puede empezar vacía: la imagen copia WordPress y crea `wp-config.php`; lo que importa es la BBDD (si algo falla, restaurad el backup con `mariadb ... < ~/backup-elitecar_wp.sql`).
@@ -101,7 +101,7 @@ Escucha activa: preparad 1-2 preguntas para cada grupo que presente.
 
 ## Bloque 8 · GitHub (cierre)
 
-- Revisad y fusionad las PR (la de este cambio va sobre `feat/ap04-v1`; después, la de `feat/ap04-v1` a `main`).
+- Todo está en `main`. Si cambiáis algo (tabla C, puerto 8090…), commit a `main` o PR corta contra `main`.
 - Etiqueta de versión, igual que la imagen:
   ```bash
   git checkout main && git pull
