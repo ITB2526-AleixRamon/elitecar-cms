@@ -44,8 +44,8 @@ setup() {
 
 	# 1) Plugin i mu-plugins sempre a la versió de la imatge, encara que cms/wordpress
 	#    tingui una versió anterior (per exemple, la v1.0.0 copiada a mà a la MV).
-	#    En desenvolupament (docker-compose.dev.yml) el plugin és un bind mount del
-	#    repositori i ECS_SYNC_PLUGIN=0 evita trepitjar-lo.
+	#    Si mai es munta el plugin com a volum per desenvolupar, ECS_SYNC_PLUGIN=0
+	#    evita trepitjar-lo.
 	mkdir -p "$WEBROOT/wp-content/plugins" "$WEBROOT/wp-content/mu-plugins"
 	if [ "${ECS_SYNC_PLUGIN:-1}" = "1" ]; then
 		rm -rf "$WEBROOT/wp-content/plugins/elitecar-sentiment"

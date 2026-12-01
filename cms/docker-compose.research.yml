@@ -1,8 +1,0 @@
-# Només per a la comparativa de models (docs/proves-test.md, bloc C) si es vol
-# fer servir curl des de la MV. Publica Ollama a 127.0.0.1: mai accessible des de fora.
-#   docker compose -f docker-compose.yml -f docker-compose.research.yml up -d ollama
-# En acabar, tornar a aplicar només docker-compose.yml:  docker compose up -d ollama
-services:
-  ollama:
-    ports:
-      - "127.0.0.1:11434:11434"
