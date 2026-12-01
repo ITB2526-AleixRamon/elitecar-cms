@@ -51,10 +51,10 @@ Mínimos:
 1. **P01** Provar connexió → «model descarregat».
 2. **Migración:** la fila `pendiente` del compañero aparece en *Comentaris analitzats* → **Processar pendents** → `respost` con su respuesta en el frontal. Es una evidencia muy buena de evolución del plugin.
 3. **P02, P04, P05** Comentario positivo, queja y pregunta, con la respuesta debajo de cada uno, y el cuadro *Pols dels comentaris* del Escritorio.
-4. **P06** Texto de más de 500 caracteres + `php tests/run-unit-tests.php` (29/29).
+4. **P06** Texto de más de 500 caracteres + `php tests/run-unit-tests.php` (32/32).
 5. **P09-P10** Ollama parado → `error` → arrancar → Reprocessar → `respost` sin duplicar.
 6. **P11** Prompt sin `{text_usuari}` → aviso y se mantiene el anterior.
-7. **Comparativa de modelos** (bloque C) con la tabla real para la memoria. Si `qwen3:0.6b` acierta poco, cambiad a `llama3.2:1b` en el panel y en `OLLAMA_MODEL`.
+7. **Comparativa de modelos** (bloque C) con la tabla real para la memoria. El modelo por defecto ya es `llama3.2:1b` (`qwen3:0.6b` no escribía respuestas publicables: ver `docs/proves-test.md`, bloque D). Ojo: en una instalación donde el plugin ya estaba activado, mandan los ajustes guardados y no los nuevos valores por defecto. Pulsad **Restaurar els prompts per defecte** y poned `llama3.2:1b` y temperatura `0.1` en el panel.
 
 ## Bloque 4 · Personalizar antes de grabar (30 min)
 

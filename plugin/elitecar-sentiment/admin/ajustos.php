@@ -145,7 +145,7 @@ function elitecar_pintar_camp( array $a ): void {
 		case 'model':
 			// datalist: suggeriments de l'enunciat, però es pot escriure qualsevol model.
 			printf( '<input type="text" id="%s" name="%s" value="%s" class="regular-text code" list="elitecar-models" />', esc_attr( $id ), esc_attr( $nom ), esc_attr( (string) $valor ) );
-			echo '<datalist id="elitecar-models"><option value="qwen3:0.6b"><option value="llama3.2:1b"><option value="gemma2:2b"></datalist>';
+			echo '<datalist id="elitecar-models"><option value="llama3.2:1b"><option value="qwen3:0.6b"><option value="gemma2:2b"></datalist>';
 			break;
 		default:
 			printf( '<input type="text" id="%s" name="%s" value="%s" class="regular-text" />', esc_attr( $id ), esc_attr( $nom ), esc_attr( (string) $valor ) );

@@ -61,7 +61,7 @@ services:
       WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL}
       # Valors inicials del plugin (després es canvien al panell, sense tocar res d'aquí).
       ECS_API_URL: http://ollama:11434/api/generate
-      ECS_MODEL: ${OLLAMA_MODEL:-qwen3:0.6b}
+      ECS_MODEL: ${OLLAMA_MODEL:-llama3.2:1b}
     volumes:
       # Directori de WordPress compartit amb Nginx (el cms/wordpress de la MV).
       - ./wordpress:/var/www/html
@@ -145,7 +145,7 @@ services:
   # Servei d'un sol ús: descarrega el model configurat i acaba (Exited 0).
   ollama-init:
     image: ollama/ollama:0.40.19
-    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-qwen3:0.6b}"]
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-llama3.2:1b}"]
     environment:
       OLLAMA_HOST: ollama:11434
     depends_on:

@@ -73,6 +73,13 @@ check( 'treu el bloc <think>', 'Ho revisem de seguida.' === $r, $r );
 check( 'buit continua buit (el processador ho tracta com a error)', '' === elitecar_text_resposta( '   ', 200 ) );
 $r = elitecar_text_resposta( str_repeat( 'àéíòú ', 50 ), 200 );
 check( 'multibyte: <= 200 caràcters i UTF-8 vàlid', mb_strlen( $r ) <= 200 && mb_check_encoding( $r, 'UTF-8' ) );
+// Sortides reals de llama3.2:1b: trim() per bytes trencava "¡" i "¿" inicials.
+$r = elitecar_text_resposta( '¡Gracias por compartir tu recuperación!', 200 );
+check( 'conserva "¡" inicial (UTF-8 vàlid)', '¡Gracias por compartir tu recuperación!' === $r, bin2hex( mb_substr( $r, 0, 2 ) ) );
+$r = elitecar_text_resposta( '"¿Quieres que te llamemos?"', 200 );
+check( 'treu cometes i conserva "¿"', '¿Quieres que te llamemos?' === $r, $r );
+$r = elitecar_text_resposta( '«Us esperem aviat»', 200 );
+check( 'treu cometes angulars «»', 'Us esperem aviat' === $r, $r );
 
 echo PHP_EOL . "Resultat: $pass correctes, $fail fallades" . PHP_EOL;
 exit( $fail ? 1 : 0 );

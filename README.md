@@ -30,13 +30,19 @@ docker compose logs -f ollama-init  # primera vegada: descàrrega del model
 
 - Web: `https://localhost` (certificat autosignat) · Administració: **Sentiment IA**
 - phpMyAdmin: `http://127.0.0.1:8080`, només des de la mateixa MV
+- Imatge publicada: `https://hub.docker.com/r/<usuari>/elitecar-wordpress` (etiquetes `1.1.0` i `latest`)
+
+Comprovació ràpida del plugin, sense Docker: `php tests/run-unit-tests.php` (32 proves).
 
 ## Documentació
 
 - [Plugin](docs/plugin.md): funcionament, taula, decisions i **personalització**
 - [Annex de codi comentat](docs/annex-codi.md): lectura de paràmetres, captura i crida a la IA
 - [Imatge Docker](docs/dockerfile.md) i [publicació a Docker Hub](docs/dockerhub.md)
-- [Pla de proves](docs/proves-test.md) · [Checklist d'entrega](docs/checklist-lliurament.md)
+- [Pla de proves](docs/proves-test.md): proves a la MV, captures i resultats amb el model real
+
+Documents de treball del grup per tancar l'entrega (en castellà; es poden treure del repositori un cop lliurat):
+[checklist d'entrega](docs/checklist-lliurament.md) · [informe final](docs/informe-final.md).
 
 ## Versions
 
