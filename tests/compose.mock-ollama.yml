@@ -1,0 +1,19 @@
+# NOMÉS per a proves automàtiques sense model real (CI o màquina sense RAM):
+# substitueix Ollama pel simulador de tests/mock-ollama. Mai per a evidències.
+#   cd cms && docker compose -f docker-compose.yml -f ../tests/compose.mock-ollama.yml up -d --build
+services:
+  ollama:
+    image: python:3.12-alpine
+    entrypoint: ["python3", "/mock/mock_ollama.py"]
+    environment:
+      MOCK_MODE: ${MOCK_MODE:-ok}
+      MOCK_DELAY: ${MOCK_DELAY:-8}
+    volumes:
+      - ../tests/mock-ollama:/mock:ro
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:11434/api/tags')"]
+      interval: 5s
+      start_period: 5s
+  ollama-init:
+    image: python:3.12-alpine
+    entrypoint: ["true"]
