@@ -66,7 +66,7 @@ COPY --chmod=0755 docker/image/elitecar-entrypoint.sh /usr/local/bin/elitecar-en
 # WP_ADMIN_PASSWORD...) no es posen MAI aquí: quedarien gravades en una capa i
 # es podrien llegir amb "docker history". Es passen en executar, des del .env.
 ENV ECS_API_URL="http://ollama:11434/api/generate" \
-    ECS_MODEL="qwen3:0.6b" \
+    ECS_MODEL="llama3.2:1b" \
     WP_AUTO_INSTALL="0"
 
 # A partir d'aquí tot s'executa com a www-data (UID 33), no com a root.

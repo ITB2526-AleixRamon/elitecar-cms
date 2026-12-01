@@ -175,7 +175,9 @@ function elitecar_text_resposta( string $raw, int $max ): string {
 	$text = preg_replace( '/^\s*(resposta|respuesta|response)\s*:\s*/iu', '', $text ) ?? $text;
 	$text = preg_replace( '/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{FE0F}\x{200D}\x{1F1E6}-\x{1F1FF}]/u', '', $text ) ?? $text;
 	$text = elitecar_text_espais( $text );
-	$text = trim( $text, " \"'«»“”" );
+	// Cometes envoltants amb una regex /u i NO amb trim(): trim() treballa per bytes i,
+	// amb «»“” a la llista, arrencava el byte C2 de "¡" o "¿" i deixava UTF-8 invàlid.
+	$text = preg_replace( '/^["\'«»“”\s]+|["\'«»“”\s]+$/u', '', $text ) ?? $text;
 
 	if ( mb_strlen( $text, 'UTF-8' ) <= $max ) {
 		return $text;

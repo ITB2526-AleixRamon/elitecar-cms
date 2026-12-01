@@ -30,8 +30,10 @@ function elitecar_generar_resposta( array $fila, string $sentiment, array $ajust
 		)
 	);
 
-	// num_predict 160: prou per a 200 caràcters; evita que un model petit no pari.
-	$r = elitecar_ollama_generar( $ajustos, $prompt, null, 160 );
+	// num_predict 80: 200 caràcters en castellà són ~50 tokens. Amb 160, llama3.2:1b
+	// s'allargava igualment i la resposta s'havia de tallar; 80 dona la mateixa
+	// qualitat i limita el temps si el model s'enrotlla (docs/proves-test.md, bloc D).
+	$r = elitecar_ollama_generar( $ajustos, $prompt, null, 80 );
 	elitecar_actualitzar_fila( (int) $fila['id'], array( 'ms_respuesta' => $r['ms'] ) );
 	if ( ! $r['ok'] ) {
 		return new WP_Error( 'elitecar_resposta', 'Resposta · ' . $r['error'] );

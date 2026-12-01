@@ -57,9 +57,9 @@ function elitecar_ajustos_per_defecte(): array {
 		),
 		'min_chars'         => 3,
 		'api_url'           => $env_url ? $env_url : 'http://ollama:11434/api/generate',
-		'model'             => $env_model ? $env_model : 'qwen3:0.6b',
+		'model'             => $env_model ? $env_model : 'llama3.2:1b',
 		'timeout'           => 60,
-		'temperature'       => 0.2,
+		'temperature'       => 0.1,
 		'structured_output' => 1,
 		'prompt_sentiment'  => elitecar_prompt_sentiment_per_defecte(),
 		'prompt_reply'      => elitecar_prompt_resposta_per_defecte(),
@@ -74,22 +74,22 @@ function elitecar_ajustos_per_defecte(): array {
  * Prompt d'anàlisi. Diferències amb el de l'enunciat, i per què:
  *  - context del client (altitud, rendiment esportiu): el model sap qui escriu;
  *  - {guia_sentiments}: una línia per etiqueta amb el significat de negoci;
- *  - "el to, no el tema": parlar d'una lesió no vol dir que el comentari sigui negatiu.
+ *  - "el to, no el tema": parlar d'una lesió no vol dir que el comentari sigui negatiu;
+ *  - el comentari va AL FINAL, just abans de "Etiqueta:". Provat amb el model real:
+ *    si l'última etiqueta que apareix al prompt és la de reserva ("si dubtes, respon
+ *    neutralitat"), qwen3:0.6b la copia SEMPRE (1/7 encerts); així, 5/7. Les preguntes
+ *    ja queden cobertes per la descripció de "neutralitat" a {guia_sentiments}.
  */
 function elitecar_prompt_sentiment_per_defecte(): string {
 	return <<<'TXT'
-Ets l'analista d'experiència d'usuari d'Elite CAR, un centre d'alt rendiment esportiu d'Astúries amb instal·lacions d'entrenament en altitud. Classifica el comentari que un esportista, entrenador o federació ha deixat al portal públic en UNA sola etiqueta d'aquesta llista: {llista_sentiments}.
+Ets l'analista d'experiència d'usuari d'Elite CAR, un centre d'alt rendiment esportiu d'Astúries amb instal·lacions d'entrenament en altitud. Classifica el sentiment del comentari que un esportista, entrenador o federació ha deixat al portal públic en UNA sola etiqueta d'aquesta llista: {llista_sentiments}.
 
 Què vol dir cada etiqueta:
 {guia_sentiments}
 
+Valora el to de qui escriu, no el tema: parlar d'una lesió no és sempre negatiu. Respon només amb l'etiqueta.
+
 Comentari: "{text_usuari}"
-
-Normes:
-- Respon NOMÉS amb l'etiqueta, en minúscules i tal com apareix a la llista.
-- Valora el to de qui escriu, no el tema: parlar d'una lesió no és sempre negatiu.
-- Si és una pregunta o el to no és clar, respon "{reserva}".
-
 Etiqueta:
 TXT;
 }
@@ -98,22 +98,29 @@ TXT;
  * Prompt de resposta. En lloc de posar al prompt el to de TOTS els sentiments
  * (com l'exemple de l'enunciat), s'hi injecta només el que toca ({to_resposta}):
  * un model d'1B segueix molt millor una instrucció que una llista de condicions.
+ *
+ * En castellà perquè el portal és es_ES i els comentaris arriben en castellà. Provat
+ * amb el model real: amb el prompt en català, el model responia en català a comentaris
+ * en castellà i copiava literalment els exemples ("us esperem", "ho revisem").
+ * "No inventis dates" perquè, davant d'una pregunta, el model s'inventava terminis.
  */
 function elitecar_prompt_resposta_per_defecte(): string {
 	return <<<'TXT'
-Ets la veu de l'equip d'atenció a esportistes d'Elite CAR, centre d'alt rendiment d'Astúries especialitzat en entrenament en altitud, preparació física i readaptació de lesions. Escriu la resposta pública que es publicarà sota aquest comentari.
+Eres el equipo de atención a deportistas de Elite CAR, un centro de alto rendimiento en Asturias (entrenamiento en altitud, preparación física y readaptación de lesiones).
 
-Sentiment detectat: {sentiment}
-Comentari: "{text_usuari}"
+Un deportista ha escrito este comentario en nuestra web:
+"{text_usuari}"
 
-Com ha de ser la resposta:
-- Màxim 200 caràcters, en el mateix idioma que el comentari.
-- To: {to_resposta}.
-- En primera persona del plural ("us esperem", "ho revisem").
-- Sense emojis, sense repetir el comentari i sense fórmules com "Gràcies pel teu missatge".
-- No demanis mai dades de salut ni personals en públic; si cal, convida a escriure'ns en privat.
+El comentario expresa {sentiment}. Responde con un tono {to_resposta}.
 
-Resposta:
+Escribe la respuesta pública del equipo:
+- Una o dos frases, como máximo 200 caracteres.
+- En el mismo idioma que el comentario.
+- En primera persona del plural y sobre lo que cuenta el deportista.
+- No inventes fechas, precios ni datos: si no lo sabes, invita a escribirnos por privado.
+- Sin emojis y sin pedir datos personales ni de salud en público.
+
+Respuesta:
 TXT;
 }
 
@@ -236,7 +243,7 @@ function elitecar_validar_ajustos( $input ): array {
 
 	// Números: es forcen a un rang raonable en lloc de rebutjar-los.
 	$out['timeout']     = min( 170, max( 5, (int) ( $input['timeout'] ?? 60 ) ) );
-	$out['temperature'] = min( 1.0, max( 0.0, round( (float) ( $input['temperature'] ?? 0.2 ), 2 ) ) );
+	$out['temperature'] = min( 1.0, max( 0.0, round( (float) ( $input['temperature'] ?? 0.1 ), 2 ) ) );
 	$out['min_chars']   = min( 100, max( 1, (int) ( $input['min_chars'] ?? 3 ) ) );
 
 	$bot             = sanitize_text_field( (string) ( $input['bot_name'] ?? '' ) );
