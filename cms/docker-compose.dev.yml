@@ -1,0 +1,16 @@
+# Mode DESENVOLUPAMENT del plugin (opcional). El plugin es munta directament des
+# del repositori: cada canvi a plugin/elitecar-sentiment es veu en recarregar,
+# sense reconstruir la imatge.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+# Per a les proves i les captures de l'entorn de test, NO s'ha de fer servir:
+# allà el plugin ha de venir de la imatge.
+services:
+  wordpress:
+    environment:
+      ECS_SYNC_PLUGIN: "0"            # l'entrypoint no sobreescriu el plugin muntat
+      ELITECAR_ALLOW_FILE_MODS: "1"   # permet instal·lar plugins d'ajuda (Query Monitor...)
+    volumes:
+      - ../plugin/elitecar-sentiment:/var/www/html/wp-content/plugins/elitecar-sentiment
+  nginx:
+    volumes:
+      - ../plugin/elitecar-sentiment:/var/www/html/wp-content/plugins/elitecar-sentiment:ro

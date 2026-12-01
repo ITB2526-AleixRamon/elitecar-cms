@@ -1,18 +1,20 @@
 # Context de construcció = arrel del repositori.
-# Només cal enviar a Docker el codi del plugin i els fitxers de docker/image.
-# Tot el que no és necessari s'exclou: imatges més petites, builds més ràpids
-# i cap risc de copiar secrets (.env) o dades (volums, bolcats) dins la imatge.
+# A la imatge només hi van el plugin i els fitxers de docker/image. La resta
+# s'exclou: build més ràpid, imatge més petita i cap risc de copiar-hi secrets
+# (.env, claus TLS) ni dades (BBDD, fitxers de WordPress de la MV).
 .git
 .github
 .gitignore
 **/.env
 **/.env.*
 !**/.env.example
+cms
 docs
 tests
 scripts
-docker/test
-docker/ha
+**/*.key
+**/*.crt
+**/*.pem
 **/*.sql
 **/*.sql.gz
 **/*.log

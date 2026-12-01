@@ -2,11 +2,12 @@
 # =============================================================================
 #  Entrypoint d'Elite CAR. Embolcalla l'entrypoint oficial de WordPress i hi
 #  afegeix el que l'oficial no fa:
-#   1) sincronitza el plugin de la imatge a /var/www/html (sempre la versió de la imatge);
+#   1) copia el plugin de la imatge a /var/www/html, que és el directori que
+#      comparteix amb Nginx (cms/wordpress): sempre hi ha la versió de la imatge;
 #   2) espera la base de dades;
-#   3) opcionalment, instal·la WordPress (només en UN node: WP_AUTO_INSTALL=1);
+#   3) si cal, instal·la WordPress (WP_AUTO_INSTALL=1 i encara no instal·lat);
 #   4) activa el plugin amb WP-CLI. L'activació és un estat de la BBDD, no d'un
-#      fitxer, per això no es pot fer en construir la imatge.
+#      fitxer: per això no es pot fer en construir la imatge.
 #  Tot és idempotent: es pot reiniciar el contenidor tantes vegades com calgui.
 # =============================================================================
 set -Eeuo pipefail
@@ -41,10 +42,15 @@ setup() {
 		sleep 1
 	done
 
-	# 1) Plugin i mu-plugins sempre a la versió de la imatge (encara que /var/www/html sigui un volum antic).
+	# 1) Plugin i mu-plugins sempre a la versió de la imatge, encara que cms/wordpress
+	#    tingui una versió anterior (per exemple, la v1.0.0 copiada a mà a la MV).
+	#    En desenvolupament (docker-compose.dev.yml) el plugin és un bind mount del
+	#    repositori i ECS_SYNC_PLUGIN=0 evita trepitjar-lo.
 	mkdir -p "$WEBROOT/wp-content/plugins" "$WEBROOT/wp-content/mu-plugins"
-	rm -rf "$WEBROOT/wp-content/plugins/elitecar-sentiment"
-	cp -a "$SRC/plugins/elitecar-sentiment" "$WEBROOT/wp-content/plugins/"
+	if [ "${ECS_SYNC_PLUGIN:-1}" = "1" ]; then
+		rm -rf "$WEBROOT/wp-content/plugins/elitecar-sentiment"
+		cp -a "$SRC/plugins/elitecar-sentiment" "$WEBROOT/wp-content/plugins/"
+	fi
 	cp -a "$SRC/mu-plugins/." "$WEBROOT/wp-content/mu-plugins/"
 
 	if ! wait_for_db; then
@@ -70,7 +76,7 @@ setup() {
 				--admin_user="$WP_ADMIN_USER" --admin_password="$WP_ADMIN_PASSWORD" \
 				--admin_email="$WP_ADMIN_EMAIL" --skip-email
 			# Ajustos del lloc per a Elite CAR.
-			wp option update blogdescription "I'm here to be great" >/dev/null
+			wp option update blogdescription "Centro de alto rendimiento · entrenamiento en altitud" >/dev/null
 			wp option update timezone_string "Europe/Madrid" >/dev/null
 			wp rewrite structure '/%postname%/' >/dev/null
 			# Comentaris: no cal un comentari aprovat previ per publicar (la moderació
@@ -84,8 +90,8 @@ setup() {
 			fi
 			if [ "${WP_DEMO_CONTENT:-0}" = "1" ]; then
 				wp post create --post_type=post --post_status=publish \
-					--post_title="Programa de tecnificació en altitud 2027" \
-					--post_content="<!-- wp:paragraph --><p>Concentracions de 3 a 6 setmanes a 2.100 m per a federacions i equips professionals: preparació física, psicològica i readaptació de lesions. Deixa'ns el teu comentari o dubte.</p><!-- /wp:paragraph -->" >/dev/null
+					--post_title="Programa de tecnificación en altitud 2027" \
+					--post_content="<!-- wp:paragraph --><p>Concentraciones de 3 a 6 semanas a 2.100 m para federaciones y equipos profesionales: preparación física y psicológica y readaptación de lesiones. Déjanos tu comentario o tu duda.</p><!-- /wp:paragraph -->" >/dev/null
 			fi
 		fi
 	fi
@@ -98,9 +104,9 @@ setup() {
 	fi
 }
 
-# La preparació s'executa en segon pla perquè Apache pugui arrencar alhora
-# (l'entrypoint oficial és qui crea wp-config.php i arrenca Apache).
-if [[ "${1:-}" == apache2* ]]; then
+# La preparació s'executa en segon pla perquè PHP-FPM arrenqui alhora
+# (l'entrypoint oficial és qui copia WordPress, crea wp-config.php i arrenca php-fpm).
+if [[ "${1:-}" == php-fpm* ]]; then
 	setup &
 fi
 
