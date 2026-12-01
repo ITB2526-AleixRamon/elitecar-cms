@@ -1,62 +1,56 @@
 <?php
 /**
- * Plugin Name:       Elite CAR · Anàlisi de sentiment
- * Description:       Captura els comentaris nous, n'analitza el sentiment amb un model local (Ollama) i publica una resposta automàtica de 200 caràcters com a màxim.
- * Version:           1.0.0
- * Requires at least: 6.4
- * Requires PHP:      8.1
- * Author:            Grup 26 · ASIXc2 · ITB (Eduardo Perales, Steven Ramírez, Aleix Ramon)
- * License:           GPL-2.0-or-later
- * Text Domain:       elitecar-sentiment
- *
- * Punt d'entrada del plugin. Aquí només es defineixen constants, es carreguen
- * les classes i es connecten als hooks de WordPress. La lògica viu a includes/.
+ * Plugin Name: Elite CAR - Analizador de Sentimientos IA
+ * Description: Captura comentarios en el portal público de Elite CAR, analiza su sentimiento con Ollama y genera respuestas contextualizadas.
+ * Version: 1.0.0
+ * Author: Grupo Elite CAR
  */
-
-// Si algú crida el fitxer directament (fora de WordPress), no fem res.
 if ( ! defined( 'ABSPATH' ) ) {
-	exit;
+    exit;
 }
-
-define( 'ECS_VERSION', '1.0.0' );
-define( 'ECS_DB_VERSION', '1.0.0' );
-define( 'ECS_FILE', __FILE__ );
-define( 'ECS_DIR', plugin_dir_path( __FILE__ ) );
-define( 'ECS_URL', plugin_dir_url( __FILE__ ) );
-
-// Límits de l'enunciat (Tasca 1: 500 caràcters, Tasca 4: 200 caràcters).
-define( 'ECS_MAX_INPUT_CHARS', 500 );
-define( 'ECS_MAX_REPLY_CHARS', 200 );
-
-require_once ECS_DIR . 'includes/class-ecs-text.php';
-require_once ECS_DIR . 'includes/class-ecs-settings.php';
-require_once ECS_DIR . 'includes/class-ecs-db.php';
-require_once ECS_DIR . 'includes/class-ecs-ollama-client.php';
-require_once ECS_DIR . 'includes/class-ecs-processor.php';
-require_once ECS_DIR . 'includes/class-ecs-capture.php';
-require_once ECS_DIR . 'includes/class-ecs-frontend.php';
-
-if ( is_admin() ) {
-	require_once ECS_DIR . 'admin/class-ecs-admin.php';
+// 1. Creación de la tabla de persistencia al activar el plugin
+register_activation_hook( __FILE__, 'elitecar_crear_tabla_sentimientos' );
+function elitecar_crear_tabla_sentimientos() {
+    global $wpdb;
+    $nombre_tabla = $wpdb->prefix . 'elitecar_sentiments';
+    $charset_collate = $wpdb->get_charset_collate();
+    $sql = "CREATE TABLE $nombre_tabla (
+        id mediumint(9) NOT NULL AUTO_INCREMENT,
+        comment_id bigint(20) unsigned NOT NULL,
+        texto_capturado varchar(500) NOT NULL,
+        sentimiento varchar(50) DEFAULT 'pendiente' NOT NULL,
+        respuesta_ia varchar(200) DEFAULT '' NOT NULL,
+        fecha_creacion datetime DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        PRIMARY KEY  (id)
+    ) $charset_collate;";
+    require_once( ABSPATH . 'wp-admin/includes/upgrade.php' );
+    dbDelta( $sql );
 }
-
-/*
- * Activació: crea la taula pròpia i desa la configuració per defecte.
- * També es crida des de plugins_loaded (vegeu més avall) perquè, si la imatge
- * Docker activa el plugin amb WP-CLI o s'actualitza la versió, la taula
- * sempre quedi creada i al dia.
- */
-register_activation_hook( __FILE__, array( 'ECS_DB', 'install' ) );
-
-add_action(
-	'plugins_loaded',
-	static function () {
-		ECS_DB::maybe_upgrade();
-		ECS_Settings::init();
-		ECS_Capture::init();
-		ECS_Frontend::init();
-		if ( is_admin() ) {
-			ECS_Admin::init();
-		}
-	}
-);
+// 2. Captura automática de nuevos comentarios (Tasca 1)
+add_action( 'comment_post', 'elitecar_capturar_comentario', 10, 3 );
+function elitecar_capturar_comentario( $comment_ID, $comment_approved, $commentdata ) {
+    // Evitamos capturar comentarios marcados como spam o respuestas generadas por la propia IA en la Tasca 4
+    if ( 'spam' === $comment_approved || ( isset( $commentdata['comment_type'] ) && 'elitecar_ia_reply' === $commentdata['comment_type'] ) ) {
+        return;
+    }
+    global $wpdb;
+    $nombre_tabla = $wpdb->prefix . 'elitecar_sentiments';
+    // Extraemos el contenido, eliminamos etiquetas HTML y recortamos a 500 caracteres
+    $texto_bruto  = isset( $commentdata['comment_content'] ) ? $commentdata['comment_content'] : '';
+    $texto_limpio = trim( wp_strip_all_tags( $texto_bruto ) );
+    $texto_500    = mb_substr( $texto_limpio, 0, 500, 'UTF-8' );
+    if ( empty( $texto_500 ) ) {
+        return;
+    }
+    // Insertamos el registro en la tabla personalizada usando consultas preparadas
+    $wpdb->insert(
+        $nombre_tabla,
+        array(
+            'comment_id'      => $comment_ID,
+            'texto_capturado' => $texto_500,
+            'sentimiento'     => 'pendiente',
+            'respuesta_ia'    => '',
+        ),
+        array( '%d', '%s', '%s', '%s' )
+    );
+}
