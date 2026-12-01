@@ -1,432 +1,301 @@
 # Annex B · Codi font comentat (funcions clau)
 
-El codi complet és al repositori (`plugin/elitecar-sentiment/`). Aquí hi ha les funcions que demana l'enunciat, tal com són a la versió 1.0.0, amb la seva explicació.
+El codi complet és a `plugin/elitecar-sentiment/` (versió 1.1.0). Aquí hi ha les tres funcions que
+demana l'enunciat, copiades del codi real, amb l'explicació de què fan i per què. Cada fitxer
+d'`includes/` correspon a una tasca, de manera que es pot seguir amb l'enunciat al costat.
+
+> Per a la memòria: expliqueu-ho amb les vostres paraules. Aquest annex és la base tècnica, no un text per copiar.
 
 ## B.1 Lectura dels paràmetres de configuració
 
-`includes/class-ecs-settings.php`. Tota la configuració és una sola opció de WordPress (`ecs_settings`, taula `wp_options`). `all()` la llegeix una vegada per petició, la combina amb els valors per defecte (així un paràmetre nou sempre té valor) i la guarda en memòria. `get()` i `sentiments()` són les funcions que fa servir la resta del plugin. Com que és a la BBDD compartida, els dos nodes d'HA llegeixen sempre la mateixa configuració.
+Fitxer `includes/tasca2-configuracio.php`. Tota la configuració és una sola opció de WordPress
+(`elitecar_ajustos`, taula `wp_options`) que el panell desa amb la Settings API.
+
+- `elitecar_ajustos()` la llegeix **una vegada per petició** (variable `static`) i la combina amb
+  els valors per defecte amb `array_merge`: si una versió nova afegeix un paràmetre, ja té valor.
+- `elitecar_ajust()` en retorna un; `elitecar_sentiments()` converteix el text del panell
+  (`alegria: significat`, una per línia, o el format `['alegria', 'malestar']`) en la llista d'etiquetes.
+- L'URL de l'API i el model es poden injectar per variable d'entorn (`ECS_API_URL`, `ECS_MODEL`) als valors per defecte: la imatge Docker arrenca ja apuntant a `http://ollama:11434`.
 
 ```php
-	/**
-	 * Funció de lectura de paràmetres (apartat de l'annex de codi).
-	 * Barreja el que hi ha desat amb els valors per defecte, de manera que un
-	 * paràmetre nou en una versió futura sempre tingui valor.
-	 *
-	 * @return array<string,mixed>
-	 */
-	public static function all(): array {
-		if ( null === self::$cache ) {
-			$stored      = get_option( self::OPTION, array() );
-			self::$cache = array_merge( self::defaults(), is_array( $stored ) ? $stored : array() );
-		}
-		return self::$cache;
+/**
+ * FUNCIÓ DE LECTURA DE PARÀMETRES (annex de codi).
+ *
+ * Barreja el que hi ha desat amb els valors per defecte: si una versió nova del
+ * plugin afegeix un paràmetre, ja té valor encara que ningú hagi tornat a desar.
+ * El resultat es guarda en una variable estàtica: una sola lectura per petició.
+ *
+ * @param bool $refrescar true després de desar, per no fer servir la còpia antiga
+ * @return array<string,mixed>
+ */
+function elitecar_ajustos( bool $refrescar = false ): array {
+	static $cache = null;
+	if ( null === $cache || $refrescar ) {
+		$desat = get_option( ELITECAR_OPCIO, array() );
+		$cache = array_merge( elitecar_ajustos_per_defecte(), is_array( $desat ) ? $desat : array() );
 	}
+	return $cache;
+}
 
-	/** @return mixed */
-	public static function get( string $key ) {
-		$all = self::all();
-		return $all[ $key ] ?? null;
-	}
+/** @return mixed Un sol paràmetre. */
+function elitecar_ajust( string $clau ) {
+	$tots = elitecar_ajustos();
+	return $tots[ $clau ] ?? null;
+}
 
-	/** @return string[] La llista de sentiments ja neta. */
-	public static function sentiments(): array {
-		return ECS_Text::parse_list( (string) self::get( 'sentiments' ) );
-	}
+/** @return string[] Etiquetes de sentiment, netes. */
+function elitecar_sentiments(): array {
+	return elitecar_text_llista( (string) elitecar_ajust( 'sentiments' ) );
+}
 ```
 
-## B.2 Captura del text (hook comment_post)
+La validació (`elitecar_validar_ajustos()`) és el callback de `register_setting`: si un camp no és
+vàlid (un prompt sense `{text_usuari}`, una URL que no és http/https, menys de 2 etiquetes…),
+manté el valor anterior i mostra un avís. Així mai es desa una configuració que deixi el plugin sense funcionar.
 
-`includes/class-ecs-capture.php`. WordPress dispara `comment_post` just després de desar un comentari nou enviat per un usuari. Filtrem el que no s'ha d'analitzar (brossa, pingbacks, notes de l'editor i les nostres pròpies respostes, per evitar bucles). Després retallem a 500 caràcters reals i desem el registre. L'índex únic de la taula fa que, si el hook es disparés dues vegades, la segona no faci res.
+## B.2 Captura del text (hook `comment_post`)
+
+Fitxer `includes/tasca1-captura.php`. És la funció de la v1.0.0, amb el mateix nom i ampliada.
+WordPress dispara `comment_post` des de `wp_new_comment()` just després de desar un comentari
+(formulari públic, API REST o escriptori) i li passa l'ID, l'estat d'aprovació i les dades.
+
+1. Descarta la brossa, els pingbacks i, sobretot, les respostes del propi plugin (tipus `elitecar_ia_reply`): sense aquest filtre es respondria a si mateix en bucle.
+2. Evita duplicats si el hook es dispara dues vegades.
+3. Treu l'HTML, normalitza els espais i retalla a **500 caràcters reals** (`mb_substr` amb UTF-8: un accent o un emoji no es parteix).
+4. Desa la fila amb `$wpdb->insert()` indicant el format de cada camp (`%d`, `%s`), que escapa els valors.
+5. Passa el relleu a les Tasques 3 i 4 (`elitecar_programar_processament`).
 
 ```php
-	/**
-	 * Funció de captura de text (apartat de l'annex de codi).
-	 *
-	 * @param int        $comment_id
-	 * @param int|string $approved   1, 0 o 'spam'
-	 * @param array      $data       dades del comentari
-	 */
-	public static function on_comment_post( $comment_id, $approved, $data = array() ): void {
-		$comment_id = (int) $comment_id;
-
-		if ( ! ECS_Settings::get( 'enabled' ) ) {
-			return;
-		}
-		// El correu brossa no s'analitza ni es respon.
-		if ( 'spam' === $approved || 'trash' === $approved ) {
-			return;
-		}
-
-		$comment = get_comment( $comment_id );
-		if ( ! $comment ) {
-			return;
-		}
-
-		// Només comentaris reals: fora pingbacks, trackbacks i les "notes" internes de l'editor de blocs.
-		$type = '' === (string) $comment->comment_type ? 'comment' : (string) $comment->comment_type;
-		if ( 'comment' !== $type ) {
-			return;
-		}
-
-		// Protecció anti-bucle: mai processem una resposta generada per nosaltres mateixos.
-		if ( ECS_Processor::AGENT === $comment->comment_agent || get_comment_meta( $comment_id, ECS_Processor::REPLY_META, true ) ) {
-			return;
-		}
-
-		// Límit de 500 caràcters: el text es normalitza i, si cal, es retalla per caràcters (no bytes).
-		$raw                       = wp_strip_all_tags( (string) $comment->comment_content );
-		$original_length           = mb_strlen( ECS_Text::normalize_whitespace( $raw ), 'UTF-8' );
-		list( $text, $truncated )  = ECS_Text::truncate( $raw, ECS_MAX_INPUT_CHARS );
-
-		$row_id = ECS_DB::insert_capture( $comment_id, (int) $comment->comment_post_ID, $text, $original_length, $truncated );
-		if ( ! $row_id ) {
-			return; // ja s'havia capturat (el hook s'ha disparat dues vegades)
-		}
-
-		// Processament síncron: l'usuari veu la resposta en recarregar la pàgina.
-		// Ampliem el temps màxim d'execució perquè hi caben dues crides al model.
-		if ( function_exists( 'set_time_limit' ) ) {
-			@set_time_limit( (int) ECS_Settings::get( 'timeout' ) * 2 + 30 ); // phpcs:ignore
-		}
-		ECS_Processor::process( $row_id );
+/**
+ * Hook comment_post: WordPress el dispara des de wp_new_comment() just després de
+ * desar un comentari nou (formulari públic, API REST o resposta des de l'escriptori).
+ *
+ * @param int        $comment_ID       ID del comentari acabat de desar
+ * @param int|string $comment_approved 1, 0, 'spam' o 'trash'
+ * @param array      $commentdata      dades del comentari
+ */
+function elitecar_capturar_comentario( $comment_ID, $comment_approved, $commentdata = array() ): void {
+	if ( ! elitecar_ajust( 'activat' ) ) {
+		return;
 	}
+	// La brossa no s'analitza ni es respon.
+	if ( in_array( $comment_approved, array( 'spam', 'trash' ), true ) ) {
+		return;
+	}
+
+	// Només comentaris escrits per persones: fora pingbacks, trackbacks, les notes
+	// de l'editor de blocs i, sobretot, les respostes de la Tasca 4. Si capturéssim
+	// la nostra pròpia resposta, el plugin es respondria a si mateix en bucle.
+	$tipus = (string) ( $commentdata['comment_type'] ?? '' );
+	if ( ELITECAR_TIPUS_RESPOSTA === $tipus || ! in_array( $tipus, array( '', 'comment' ), true ) ) {
+		return;
+	}
+
+	global $wpdb;
+	$comment_ID = (int) $comment_ID;
+
+	// Si el hook es dispara dues vegades per al mateix comentari, no el dupliquem.
+	$ja_hi_es = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . elitecar_taula() . ' WHERE comment_id = %d', $comment_ID ) );
+	if ( $ja_hi_es ) {
+		return;
+	}
+
+	// Text net: sense HTML ni espais repetits. Retallat a 500 caràcters REALS.
+	$brut                    = wp_strip_all_tags( (string) ( $commentdata['comment_content'] ?? '' ) );
+	$longitud                = mb_strlen( elitecar_text_espais( $brut ), 'UTF-8' );
+	list( $text_500 )        = elitecar_text_retallar( $brut, ELITECAR_MAX_TEXT ); // si longitud > 500, s'ha retallat
+	if ( '' === $text_500 ) {
+		return;
+	}
+
+	// Inserció amb el format de cada camp (%d, %s): $wpdb->insert escapa els valors.
+	$wpdb->insert(
+		elitecar_taula(),
+		array(
+			'comment_id'        => $comment_ID,
+			'post_id'           => (int) ( $commentdata['comment_post_ID'] ?? 0 ),
+			'texto_capturado'   => $text_500,
+			'longitud_original' => $longitud,
+			'sentimiento'       => 'pendiente',
+			'respuesta_ia'      => '',
+			'estado'            => ELITECAR_ESTAT_PENDENT,
+			'modelo'            => (string) elitecar_ajust( 'model' ),
+			'fecha_creacion'    => current_time( 'mysql', true ), // UTC, com el DEFAULT de MariaDB
+		),
+		array( '%d', '%d', '%s', '%d', '%s', '%s', '%s', '%s', '%s' )
+	);
+
+	$fila_id = (int) $wpdb->insert_id;
+	if ( $fila_id ) {
+		// Passem el relleu a les Tasques 3 i 4 (al moment o en segon pla, vegeu flux.php).
+		elitecar_programar_processament( $fila_id );
+	}
+}
 ```
 
-## B.3 Límit de 500 caràcters sense trencar caràcters
+## B.3 Enviament a l'API d'IA i extracció del resultat
 
-`includes/class-ecs-text.php`. `strlen()` compta bytes: una «à» en són 2 i un emoji 4. Tallar per bytes pot partir un caràcter i desar UTF-8 invàlid. Per això fem servir `mb_strlen` i `mb_substr` amb UTF-8.
+Fitxers `includes/ollama.php` (petició HTTP) i `includes/tasca3-analisi.php` (anàlisi).
+
+**Petició.** `elitecar_ollama_generar()` construeix el JSON per a `POST /api/generate`:
+`stream:false` (una sola resposta), `think:false` (qwen3 no escriu el seu raonament),
+`options.num_predict` (límit de tokens) i, a l'anàlisi, `format` amb un JSON Schema.
+`elitecar_ollama_post()` fa la crida amb `wp_remote_post()` i converteix qualsevol fallada
+(Ollama aturat, temps esgotat, HTTP 404 per un model no descarregat, JSON sense `response`) en
+un resultat amb `ok = false` i el motiu, que acaba a la columna `error`.
 
 ```php
-	/**
-	 * Retalla un text a $max caràcters reals (no bytes).
-	 *
-	 * strlen() compta bytes: "à" són 2 bytes i un emoji 4. Si tallem per bytes
-	 * podem partir un caràcter per la meitat i desar UTF-8 invàlid a la BBDD.
-	 * Per això fem servir les funcions mb_* amb UTF-8 explícit.
-	 *
-	 * @return array{0:string,1:bool} [text retallat, si s'ha retallat]
-	 */
-	public static function truncate( string $text, int $max ): array {
-		$text = self::normalize_whitespace( $text );
-		if ( mb_strlen( $text, 'UTF-8' ) <= $max ) {
-			return array( $text, false );
-		}
-		return array( mb_substr( $text, 0, $max, 'UTF-8' ), true );
+/**
+ * FUNCIÓ D'ENVIAMENT A L'API D'IA (annex de codi).
+ *
+ * Camps del cos JSON que s'envia a /api/generate:
+ *  - model, prompt      el que s'ha configurat a la Tasca 2;
+ *  - stream=false       volem tota la resposta en un sol JSON, no a trossos;
+ *  - think=false        els models amb "raonament" (qwen3) no escriuen <think>;
+ *  - format             JSON Schema opcional: Ollama obliga el model a respondre
+ *                       amb aquesta forma (p. ex. un enum amb les etiquetes);
+ *  - options.num_predict límit de tokens de sortida: talla respostes sense fi.
+ *
+ * @param array<string,mixed>      $ajustos     configuració (Tasca 2)
+ * @param array<string,mixed>|null $format      JSON Schema o null per a text lliure
+ * @return array{ok:bool,text:string,error:string,ms:int}
+ */
+function elitecar_ollama_generar( array $ajustos, string $prompt, ?array $format = null, int $max_tokens = 120 ): array {
+	$cos = array(
+		'model'   => (string) $ajustos['model'],
+		'prompt'  => $prompt,
+		'stream'  => false,
+		'think'   => false,
+		'options' => array(
+			'temperature' => (float) $ajustos['temperature'],
+			'num_predict' => $max_tokens,
+		),
+	);
+	if ( null !== $format ) {
+		$cos['format'] = $format;
 	}
+
+	$resultat = elitecar_ollama_post( (string) $ajustos['api_url'], $cos, (int) $ajustos['timeout'] );
+
+	// Alguns models no accepten el camp "think" i Ollama ho diu a l'error: reintent net, un sol cop.
+	if ( ! $resultat['ok'] && false !== stripos( $resultat['error'], 'think' ) ) {
+		unset( $cos['think'] );
+		$resultat = elitecar_ollama_post( (string) $ajustos['api_url'], $cos, (int) $ajustos['timeout'] );
+	}
+	return $resultat;
+}
+
+/**
+ * Fa el POST i tradueix totes les maneres de fallar a un sol format de resposta.
+ *
+ * @param array<string,mixed> $cos
+ * @return array{ok:bool,text:string,error:string,ms:int}
+ */
+function elitecar_ollama_post( string $url, array $cos, int $timeout ): array {
+	$inici    = microtime( true );
+	$resposta = wp_remote_post(
+		$url,
+		array(
+			'timeout' => $timeout,
+			'headers' => array( 'Content-Type' => 'application/json' ),
+			'body'    => wp_json_encode( $cos ),
+		)
+	);
+	$ms = (int) round( ( microtime( true ) - $inici ) * 1000 );
+
+	if ( is_wp_error( $resposta ) ) {
+		// Ollama aturat, nom de servei incorrecte, temps esgotat...
+		return array( 'ok' => false, 'text' => '', 'error' => 'Connexió: ' . $resposta->get_error_message(), 'ms' => $ms );
+	}
+
+	$codi  = (int) wp_remote_retrieve_response_code( $resposta );
+	$dades = json_decode( (string) wp_remote_retrieve_body( $resposta ), true );
+
+	if ( 200 !== $codi ) {
+		// P. ex. 404 "model not found" si el model no s'ha descarregat amb ollama pull.
+		$detall = is_array( $dades ) && isset( $dades['error'] ) ? (string) $dades['error'] : 'sense detall';
+		return array( 'ok' => false, 'text' => '', 'error' => "HTTP {$codi}: {$detall}", 'ms' => $ms );
+	}
+	if ( ! is_array( $dades ) || ! isset( $dades['response'] ) || ! is_string( $dades['response'] ) ) {
+		return array( 'ok' => false, 'text' => '', 'error' => 'Resposta d\'Ollama sense el camp "response"', 'ms' => $ms );
+	}
+	return array( 'ok' => true, 'text' => $dades['response'], 'error' => '', 'ms' => $ms );
+}
 ```
 
-## B.4 Petició HTTP a Ollama
-
-`includes/class-ecs-ollama-client.php`. Construïm el cos JSON i el passem amb `wp_remote_post()` (l'API HTTP de WordPress). `stream:false` vol dir que volem la resposta sencera en un sol JSON. `think:false` desactiva el bloc de raonament de qwen3. `format` és un esquema JSON que obliga el model a respondre amb una etiqueta de la llista. `num_predict` limita la longitud de la sortida. Es tracten per separat els errors de xarxa o timeout (`WP_Error`), els codis HTTP diferents de 200 i les respostes sense el camp `response`.
+**Anàlisi i extracció de l'etiqueta.** `elitecar_analitzar_sentiment()` omple el prompt amb la llista,
+el significat de cada etiqueta i el text, i demana a Ollama una sortida estructurada: el JSON Schema
+amb `enum` fa que el model **només** pugui respondre una etiqueta de la llista. Per si la sortida
+estructurada està desactivada o el model no la respecta, `elitecar_text_etiqueta()` (a `text.php`)
+normalitza la resposta (JSON → coincidència exacta sense accents → paraula sencera → etiqueta de reserva).
+L'etiqueta es desa a la mateixa fila (`sentimiento`) juntament amb la sortida literal del model.
 
 ```php
-	/**
-	 * Envia un prompt i retorna el text generat.
-	 *
-	 * Paràmetres clau del cos de la petició:
-	 *  - stream=false: volem la resposta sencera en un sol JSON, no a trossos.
-	 *  - think=false: els models amb "raonament" (qwen3) no escriuen el bloc <think>.
-	 *    Si el model no ho admet, Ollama retorna un error i reintentem sense aquest camp.
-	 *  - format: un JSON Schema; Ollama obliga el model a respondre amb aquesta
-	 *    forma exacta (p. ex. un enum amb les etiquetes permeses).
-	 *  - options.num_predict: límit de tokens de sortida; talla respostes infinites.
-	 *
-	 * @param array<string,mixed>|null $format JSON Schema o null per a text lliure
-	 * @return array{ok:bool,text:string,error:string,ms:int}
-	 */
-	public function generate( string $prompt, ?array $format = null, int $max_tokens = 120 ): array {
-		$body = array(
-			'model'   => $this->model,
-			'prompt'  => $prompt,
-			'stream'  => false,
-			'think'   => false,
-			'options' => array(
-				'temperature' => $this->temperature,
-				'num_predict' => $max_tokens,
-			),
-		);
-		if ( null !== $format ) {
-			$body['format'] = $format;
-		}
+/**
+ * Analitza una fila i en desa el sentiment.
+ *
+ * Doble xarxa de seguretat perquè l'etiqueta sigui SEMPRE una de la llista:
+ *  1) sortida estructurada: un JSON Schema amb "enum" obliga el model a triar
+ *     una etiqueta (Ollama no el deixa escriure res més);
+ *  2) normalització en PHP (elitecar_text_etiqueta), per si la sortida
+ *     estructurada està desactivada o el model no la respecta.
+ *
+ * @param array<string,mixed> $fila
+ * @param array<string,mixed> $ajustos
+ * @return string|WP_Error etiqueta desada o error
+ */
+function elitecar_analitzar_sentiment( array $fila, array $ajustos ) {
+	$etiquetes = elitecar_sentiments();
+	$guia      = elitecar_text_guia( (string) $ajustos['sentiments'] );
 
-		$result = $this->post( $body );
-
-		// Alguns models antics no accepten el camp "think": reintent net, una sola vegada.
-		if ( ! $result['ok'] && false !== stripos( $result['error'], 'think' ) ) {
-			unset( $body['think'] );
-			$result = $this->post( $body );
-		}
-		return $result;
+	// Una línia "- etiqueta: significat" per a cada etiqueta que tingui descripció.
+	$linies = array();
+	foreach ( $guia as $label => $desc ) {
+		$linies[] = '- ' . $label . ( '' !== $desc ? ': ' . $desc : '' );
 	}
 
-	/** @param array<string,mixed> $body */
-	private function post( array $body ): array {
-		$start    = microtime( true );
-		$response = wp_remote_post(
-			$this->api_url,
-			array(
-				'timeout' => $this->timeout,
-				'headers' => array( 'Content-Type' => 'application/json' ),
-				'body'    => wp_json_encode( $body ),
-			)
-		);
-		$ms = (int) round( ( microtime( true ) - $start ) * 1000 );
+	$prompt = elitecar_text_plantilla(
+		(string) $ajustos['prompt_sentiment'],
+		array(
+			'llista_sentiments' => implode( ', ', $etiquetes ),
+			'guia_sentiments'   => implode( "\n", $linies ),
+			'reserva'           => (string) $ajustos['reserva'],
+			'text_usuari'       => (string) $fila['texto_capturado'],
+		)
+	);
 
-		if ( is_wp_error( $response ) ) {
-			// Ollama apagat, DNS incorrecte, timeout...
-			return array( 'ok' => false, 'text' => '', 'error' => 'Connexió: ' . $response->get_error_message(), 'ms' => $ms );
-		}
+	$format = ! empty( $ajustos['structured_output'] ) ? array(
+		'type'       => 'object',
+		'properties' => array( 'sentiment' => array( 'type' => 'string', 'enum' => $etiquetes ) ),
+		'required'   => array( 'sentiment' ),
+	) : null;
 
-		$code = (int) wp_remote_retrieve_response_code( $response );
-		$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );
-
-		if ( 200 !== $code ) {
-			$detail = is_array( $data ) && isset( $data['error'] ) ? (string) $data['error'] : 'sense detall';
-			return array( 'ok' => false, 'text' => '', 'error' => "HTTP {$code}: {$detail}", 'ms' => $ms );
-		}
-		if ( ! is_array( $data ) || ! isset( $data['response'] ) || ! is_string( $data['response'] ) ) {
-			return array( 'ok' => false, 'text' => '', 'error' => 'Resposta d\'Ollama sense el camp "response"', 'ms' => $ms );
-		}
-
-		return array( 'ok' => true, 'text' => $data['response'], 'error' => '', 'ms' => $ms );
+	// 40 tokens sobren per a una etiqueta; si el model s'enrotlla, es talla abans.
+	$r = elitecar_ollama_generar( $ajustos, $prompt, $format, 40 );
+	if ( ! $r['ok'] ) {
+		elitecar_actualitzar_fila( (int) $fila['id'], array( 'ms_analisis' => $r['ms'] ) );
+		return new WP_Error( 'elitecar_analisi', 'Anàlisi · ' . $r['error'] );
 	}
+
+	list( $sentiment, $reserva ) = elitecar_text_etiqueta( $r['text'], $etiquetes, (string) $ajustos['reserva'] );
+
+	// Persistència de la Tasca 3: l'etiqueta va a la columna 'sentimiento' de la mateixa fila.
+	elitecar_actualitzar_fila(
+		(int) $fila['id'],
+		array(
+			'sentimiento'   => $sentiment,
+			'salida_modelo' => mb_substr( $r['text'], 0, 255, 'UTF-8' ), // literal, per auditar
+			'reserva'       => $reserva ? 1 : 0,
+			'ms_analisis'   => $r['ms'],
+			'modelo'        => (string) $ajustos['model'],
+			'estado'        => ELITECAR_ESTAT_ANALITZAT,
+			'error'         => '',
+		)
+	);
+	return $sentiment;
+}
 ```
 
-## B.5 Anàlisi de sentiment i generació de la resposta
-
-`includes/class-ecs-processor.php`. Substitueix els marcadors del prompt (`{llista_sentiments}`, `{text_usuari}`, `{sentiment}`), fa les dues crides i desa l'estat a la taula després de cada pas. Si Ollama falla a mig procés, el registre queda en `error` amb el motiu i es pot reprocessar sense tornar a capturar res.
-
-```php
-	/** Processa un registre de la taula. Retorna l'estat final. */
-	public static function process( int $row_id ): string {
-		$row = ECS_DB::get( $row_id );
-		if ( ! $row ) {
-			return ECS_DB::STATUS_ERROR;
-		}
-
-		$s      = ECS_Settings::all();
-		$text   = (string) $row['text_captured'];
-		$labels = ECS_Settings::sentiments();
-
-		// Cas límit: text buit o massa curt ("ok", "?"). No té sentit gastar CPU en el model.
-		if ( mb_strlen( $text, 'UTF-8' ) < (int) $s['min_chars'] ) {
-			ECS_DB::update( $row_id, array( 'status' => ECS_DB::STATUS_SKIPPED, 'error_message' => 'Text massa curt per analitzar' ) );
-			return ECS_DB::STATUS_SKIPPED;
-		}
-
-		$client   = new ECS_Ollama_Client( $s );
-		$attempts = (int) $row['attempts'] + 1;
-
-		/* ---------- Tasca 3: anàlisi de sentiment ---------- */
-		$sentiment = (string) ( $row['sentiment'] ?? '' );
-		if ( '' === $sentiment ) {
-			$prompt = ECS_Text::render_template(
-				(string) $s['prompt_sentiment'],
-				array(
-					'llista_sentiments' => implode( ', ', $labels ),
-					'text_usuari'       => $text,
-				)
-			);
-
-			// Sortida estructurada: el model només pot escriure {"sentiment": <una de les etiquetes>}.
-			$format = ! empty( $s['structured_output'] ) ? array(
-				'type'       => 'object',
-				'properties' => array( 'sentiment' => array( 'type' => 'string', 'enum' => $labels ) ),
-				'required'   => array( 'sentiment' ),
-			) : null;
-
-			$res = $client->generate( $prompt, $format, 40 );
-			if ( ! $res['ok'] ) {
-				return self::fail( $row_id, $row, $attempts, 'Sentiment · ' . $res['error'], $res['ms'], 'sentiment_ms' );
-			}
-
-			list( $sentiment, $used_fallback ) = ECS_Text::normalize_label( $res['text'], $labels, (string) $s['fallback'] );
-
-			ECS_DB::update(
-				$row_id,
-				array(
-					'sentiment'          => $sentiment,
-					'sentiment_raw'      => mb_substr( $res['text'], 0, 255, 'UTF-8' ),
-					'sentiment_fallback' => $used_fallback ? 1 : 0,
-					'sentiment_ms'       => $res['ms'],
-					'model'              => (string) $s['model'],
-					'status'             => ECS_DB::STATUS_ANALYSED,
-					'attempts'           => $attempts,
-					'error_message'      => null,
-				)
-			);
-		}
-
-		/* ---------- Tasca 4: generació de la resposta ---------- */
-		$prompt = ECS_Text::render_template(
-			(string) $s['prompt_reply'],
-			array(
-				'sentiment'   => $sentiment,
-				'text_usuari' => $text,
-			)
-		);
-
-		$res = $client->generate( $prompt, null, 160 );
-		if ( ! $res['ok'] ) {
-			return self::fail( $row_id, $row, $attempts, 'Resposta · ' . $res['error'], $res['ms'], 'reply_ms' );
-		}
-
-		$reply = ECS_Text::clean_reply( $res['text'], ECS_MAX_REPLY_CHARS );
-		if ( '' === $reply ) {
-			return self::fail( $row_id, $row, $attempts, 'Resposta · el model ha retornat un text buit', $res['ms'], 'reply_ms' );
-		}
-
-		$reply_id = self::publish( $row, $reply, $sentiment );
-
-		ECS_DB::update(
-			$row_id,
-			array(
-				'reply_text'       => $reply,
-				'reply_comment_id' => $reply_id ?: null,
-				'reply_ms'         => $res['ms'],
-				'status'           => $reply_id ? ECS_DB::STATUS_REPLIED : ECS_DB::STATUS_ERROR,
-				'error_message'    => $reply_id ? null : 'No s\'ha pogut publicar el comentari de resposta',
-				'attempts'         => $attempts,
-			)
-		);
-
-		return $reply_id ? ECS_DB::STATUS_REPLIED : ECS_DB::STATUS_ERROR;
-	}
-```
-
-## B.6 Extracció de l'etiqueta de sentiment
-
-`includes/class-ecs-text.php`. Converteix qualsevol sortida del model en una etiqueta vàlida, en aquest ordre: JSON `{"sentiment": …}` → coincidència exacta (sense accents ni puntuació) → l'etiqueta apareix com a paraula sencera dins del text → etiqueta de reserva.
-
-```php
-	/**
-	 * Converteix la sortida del model en UNA etiqueta de la llista configurada.
-	 *
-	 * Ordre de prioritat:
-	 *  1) JSON {"sentiment": "..."} (sortida estructurada d'Ollama);
-	 *  2) la resposta és exactament una etiqueta (ignorant accents, cometes i punts);
-	 *  3) la resposta conté una etiqueta com a paraula sencera (la que apareix primer);
-	 *  4) si no hi ha cap coincidència, l'etiqueta de reserva ($fallback).
-	 *
-	 * @param string[] $labels
-	 * @return array{0:string,1:bool} [etiqueta, si s'ha hagut d'usar la de reserva]
-	 */
-	public static function normalize_label( string $raw, array $labels, string $fallback ): array {
-		$raw = self::strip_think( $raw );
-
-		$decoded = json_decode( $raw, true );
-		if ( is_array( $decoded ) && isset( $decoded['sentiment'] ) && is_string( $decoded['sentiment'] ) ) {
-			$raw = $decoded['sentiment'];
-		}
-
-		$clean = trim( self::fold( $raw ), " \t\n\r\0\x0B\"'.,:;!?`*[]()" );
-		foreach ( $labels as $label ) {
-			if ( self::fold( $label ) === $clean ) {
-				return array( $label, false );
-			}
-		}
-
-		$best     = null;
-		$best_pos = PHP_INT_MAX;
-		foreach ( $labels as $label ) {
-			$pattern = '/(?<![\p{L}])' . preg_quote( self::fold( $label ), '/' ) . '(?![\p{L}])/u';
-			if ( preg_match( $pattern, $clean, $m, PREG_OFFSET_CAPTURE ) && $m[0][1] < $best_pos ) {
-				$best     = $label;
-				$best_pos = $m[0][1];
-			}
-		}
-		if ( null !== $best ) {
-			return array( $best, false );
-		}
-
-		return array( $fallback, true );
-	}
-```
-
-## B.7 Límit de 200 caràcters i publicació al frontal
-
-`includes/class-ecs-text.php` i `includes/class-ecs-processor.php`. Netegem la resposta (bloc `<think>`, prefix «Resposta:», cometes i emojis). Si passa de 200 caràcters, la tallem en la darrera frase completa o, si no n'hi ha, en la darrera paraula. Després la publiquem com a comentari fill amb `wp_insert_comment()`, que no dispara `comment_post`: la resposta no es torna a analitzar.
-
-```php
-	/**
-	 * Neteja la resposta generada i garanteix el límit de caràcters.
-	 *
-	 * - treu el raonament <think>, cometes envoltants i prefixos tipus "Resposta:";
-	 * - elimina emojis i pictogrames (l'enunciat els prohibeix);
-	 * - si passa de $max, talla a la darrera frase completa i, si no n'hi ha,
-	 *   a la darrera paraula, afegint "…" dins del límit.
-	 */
-	public static function clean_reply( string $raw, int $max ): string {
-		$text = self::strip_think( $raw );
-		$text = preg_replace( '/^\s*(resposta|respuesta|response)\s*:\s*/iu', '', $text ) ?? $text;
-		$text = preg_replace( '/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{FE0F}\x{200D}\x{1F1E6}-\x{1F1FF}]/u', '', $text ) ?? $text;
-		$text = self::normalize_whitespace( $text );
-		$text = trim( $text, " \"'«»“”" );
-
-		if ( mb_strlen( $text, 'UTF-8' ) <= $max ) {
-			return $text;
-		}
-
-		$cut      = mb_substr( $text, 0, $max, 'UTF-8' );
-		$sentence = max( mb_strrpos( $cut, '. ', 0, 'UTF-8' ) ?: 0, mb_strrpos( $cut, '! ', 0, 'UTF-8' ) ?: 0, mb_strrpos( $cut, '? ', 0, 'UTF-8' ) ?: 0 );
-		if ( $sentence >= (int) ( $max * 0.5 ) ) {
-			return mb_substr( $cut, 0, $sentence + 1, 'UTF-8' );
-		}
-
-		$cut   = mb_substr( $text, 0, $max - 1, 'UTF-8' );
-		$space = mb_strrpos( $cut, ' ', 0, 'UTF-8' );
-		if ( false !== $space && $space > 0 ) {
-			$cut = mb_substr( $cut, 0, $space, 'UTF-8' );
-		}
-		return rtrim( $cut, ' ,;:' ) . '…';
-	}
-
-	/**
-	 * Publica la resposta com a comentari fill del comentari original, que és el que
-	 * veu qualsevol visitant al frontal sota l'entrada.
-	 *
-	 * - wp_insert_comment() NO dispara el hook comment_post (només ho fa
-	 *   wp_new_comment), així que la nostra resposta no es torna a capturar: sense bucle.
-	 *   A més, el marquem amb meta i comment_agent per si un altre plugin sí que ho fes.
-	 * - Si el comentari original està pendent de moderació, la resposta també queda
-	 *   pendent: no té sentit respondre en públic a un comentari que encara no es veu.
-	 *
-	 * @param array<string,mixed> $row
-	 */
-	private static function publish( array $row, string $reply, string $sentiment ): int {
-		// Si ja s'havia publicat una resposta (reprocés), s'actualitza en lloc de duplicar-la.
-		if ( ! empty( $row['reply_comment_id'] ) && get_comment( (int) $row['reply_comment_id'] ) ) {
-			wp_update_comment( array( 'comment_ID' => (int) $row['reply_comment_id'], 'comment_content' => $reply ) );
-			update_comment_meta( (int) $row['reply_comment_id'], '_ecs_sentiment', $sentiment );
-			return (int) $row['reply_comment_id'];
-		}
-
-		$original = get_comment( (int) $row['comment_id'] );
-		if ( ! $original ) {
-			return 0;
-		}
-
-		$approved = '1' === (string) $original->comment_approved ? 1 : 0;
-
-		$id = wp_insert_comment(
-			array(
-				'comment_post_ID'      => (int) $original->comment_post_ID,
-				'comment_parent'       => (int) $original->comment_ID,
-				'comment_content'      => sanitize_textarea_field( $reply ),
-				'comment_author'       => (string) ECS_Settings::get( 'bot_name' ),
-				'comment_author_email' => '',
-				'comment_author_url'   => '',
-				'comment_author_IP'    => '',
-				'comment_agent'        => self::AGENT,
-				'comment_type'         => 'comment',
-				'comment_approved'     => $approved,
-				'user_id'              => 0,
-				'comment_meta'         => array(
-					self::REPLY_META => 1,
-					'_ecs_sentiment' => $sentiment,
-				),
-			)
-		);
-		return (int) $id;
-	}
-```
+**Resposta.** `elitecar_generar_resposta()` (a `tasca4-resposta.php`) fa servir el mateix client
+sense `format`, amb el to configurat per a l'etiqueta detectada, i `elitecar_text_resposta()` neteja
+el text (fora `<think>`, prefixos i emojis) i el talla a 200 caràcters en una frase o paraula completa.

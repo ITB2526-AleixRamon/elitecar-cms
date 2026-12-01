@@ -3,46 +3,43 @@
 Pràctica **AP04 – Evolutiu i desplegament del CMS (part 2)** · Mòdul 0376 · ASIXc2 · ITB · Grup 26
 (Eduardo Perales, Steven Ramírez, Aleix Ramon).
 
-WordPress 7.1.5 + MariaDB 11.4 + plugin propi `elitecar-sentiment`, que analitza el sentiment
-dels comentaris amb un model de llenguatge **local** (Ollama) i hi publica una resposta automàtica.
-Tot s'executa en servidors propis: cap text d'usuari surt de la infraestructura (requisit RGPD de la Part 1).
+WordPress 7.1.5 (PHP-FPM) darrere de Nginx amb HTTPS, MariaDB i el plugin propi
+**Elite CAR - Analizador de Sentimientos IA** (`elitecar-sentiment`). Quan algú comenta al portal,
+el plugin desa el text, n'obté el to amb un model de llenguatge **local** (Ollama) i hi publica
+una resposta. Cap text surt dels servidors d'Elite CAR (requisit RGPD de la Part 1).
 
 ## Estructura
 
 | Carpeta | Contingut | Exercici |
 | --- | --- | --- |
-| `plugin/elitecar-sentiment/` | Codi del plugin (captura, panell, client Ollama, publicació) | Ex. 1 |
-| `docker/image/` | `Dockerfile`, entrypoint, PHP i mu-plugin de la imatge pròpia | Ex. 2 · T1 |
-| `docker/test/` | `docker-compose.yml` de l'entorn de test (una MV a ISARD) + Nginx | Ex. 2 · T2 |
-| `docker/ha/` | Configuració de producció multi-servidor: BBDD (+rèplica), CMS, Ollama, HAProxy, NFS | Ex. 3 |
+| `plugin/elitecar-sentiment/` | Plugin. Un fitxer per tasca: `includes/tasca1-captura.php` … `tasca4-resposta.php` | Ex. 1 |
+| `docker/image/` | `Dockerfile` de la imatge pròpia (WordPress FPM + plugin), entrypoint i PHP | Ex. 2 · T1 |
+| `cms/` | Entorn de test de la MV **CMS-Docker**: `docker-compose.yml`, `nginx/`, `wordpress/` | Ex. 2 · T2 |
+| `scripts/dockerhub-publicar.sh` | Construeix i puja la imatge a Docker Hub | Ex. 2 · T1 |
+| `tests/` | Proves unitàries, comparativa de models i simulador d'Ollama (només per a proves automàtiques) | Ex. 1-2 |
 | `docs/` | Documentació tècnica per a la memòria (en català) | Ex. 4 |
-| `tests/` | Proves unitàries, joc de frases etiquetades, comparativa de models, simulador d'Ollama | Ex. 1-2 |
-| `scripts/` | Certificats, claus de WordPress, prova de trànsit HA | Ex. 2-3 |
 
-## Arrencada ràpida (entorn de test)
+## Arrencada ràpida (MV de test)
 
 ```bash
-cd docker/test
-cp .env.example .env && nano .env              # contrasenyes i IP de la MV
-../../scripts/gen-wp-salts.sh                   # enganxar el resultat al .env
-../../scripts/gen-selfsigned-cert.sh nginx/certs <IP_MV>
-docker compose up -d --build
-docker compose logs -f ollama-init              # descàrrega del model (primera vegada)
+cd cms
+./preparar.sh                       # crea .env (edita'l i torna-ho a executar), certificat TLS i permisos
+docker compose up -d --build        # o, amb la imatge de Docker Hub: docker compose pull && docker compose up -d --no-build
+docker compose logs -f ollama-init  # primera vegada: descàrrega del model
 ```
 
-Després: `https://<IP_MV>/wp-admin` → menú **Sentiment IA**.
+- Web: `https://localhost` (certificat autosignat) · Administració: **Sentiment IA**
+- phpMyAdmin: `http://127.0.0.1:8080`, només des de la mateixa MV
 
-## Proves
+## Documentació
 
-```bash
-php tests/run-unit-tests.php                                   # 25 casos límit de text
-tests/compare-models.sh http://<ollama>:11434 qwen3:0.6b llama3.2:1b gemma2:2b
-scripts/ha-traffic.sh https://<IP_balancejador> 20            # repartiment entre nodes
-```
+- [Plugin](docs/plugin.md): funcionament, taula, decisions i **personalització**
+- [Annex de codi comentat](docs/annex-codi.md): lectura de paràmetres, captura i crida a la IA
+- [Imatge Docker](docs/dockerfile.md) i [publicació a Docker Hub](docs/dockerhub.md)
+- [Pla de proves](docs/proves-test.md) · [Checklist d'entrega](docs/checklist-lliurament.md)
 
 ## Versions
 
-Cada versió del repositori té una etiqueta git (`v1.0.0`) que coincideix amb l'etiqueta de la imatge
-Docker (`elitecar/wordpress-sentiment:1.0.0`). Els secrets van sempre en fitxers `.env`, que no es versionen.
-
-Documentació: [plugin](docs/plugin.md) · [annex de codi](docs/annex-codi.md) · [Dockerfile](docs/dockerfile.md) · [proves de test](docs/proves-test.md) · [alta disponibilitat](docs/ha-desplegament.md)
+La versió del plugin, l'etiqueta de la imatge i el tag de git coincideixen: plugin `1.1.0`
+→ imatge `<usuari>/elitecar-wordpress:1.1.0` (i `latest`) → tag `v1.1.0`.
+La `1.0.0` era la Tasca 1 sola, la que ja funcionava a la MV. Els secrets van sempre al `.env`, que no es versiona.
