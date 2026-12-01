@@ -164,7 +164,7 @@ Cada canvi de prompt o etiquetes s'ha de comprovar amb la comparativa de models:
 
 ## 7. Proves fetes en desenvolupament
 
-- `php tests/run-unit-tests.php`: 29 casos de text (multibyte, 500/200, etiquetes brutes, `<think>`, emojis, llista amb descripcions).
+- `php tests/run-unit-tests.php`: 32 casos de text (multibyte, 500/200, etiquetes brutes, `<think>`, emojis, «¡» i «¿» inicials, llista amb descripcions).
 - Stack complet de `cms/` aixecat amb Docker i el **simulador d'Ollama** (`tests/compose.mock-ollama.yml`):
   captura, anàlisi, resposta al frontal (tema Twenty Twenty-Five), retall d'un text de 821 caràcters a 500,
   `omitido`, mode en segon pla (el visitant rep la pàgina en 0,03 s amb un model que tarda 12 s) i síncron,
