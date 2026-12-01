@@ -3,15 +3,15 @@
 **/.env
 !**/.env.example
 
-# Certificats i claus
-**/certs/*.crt
-**/certs/*.key
-**/certs/*.pem
+# Certificats i claus (es generen amb cms/preparar.sh)
+**/ssl/*.crt
+**/ssl/*.key
+**/*.pem
 
-# Dades i volums
+# Dades de la MV: fitxers de WordPress, BBDD i models (volums)
+cms/wordpress/*
+!cms/wordpress/.gitkeep
 **/mysql-data/
-**/db_data/
-**/uploads/
 *.sql
 *.sql.gz
 
