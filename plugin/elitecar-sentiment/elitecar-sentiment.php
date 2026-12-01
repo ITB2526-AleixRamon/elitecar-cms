@@ -38,7 +38,7 @@ define( 'ELITECAR_OPCIO', 'elitecar_ajustos' );
 define( 'ELITECAR_MAX_TEXT', 500 );
 define( 'ELITECAR_MAX_RESPOSTA', 200 );
 
-// Tipus de comentari de les respostes automàtiques (ja el feia servir la v1.0.0).
+// Tipus de comentari de les respostes automàtiques.
 define( 'ELITECAR_TIPUS_RESPOSTA', 'elitecar_ia_reply' );
 
 // Valors de la columna estado (en castellà, com el 'pendiente' original de la taula).
@@ -57,11 +57,11 @@ require_once ELITECAR_DIR . 'includes/tasca4-resposta.php';
 require_once ELITECAR_DIR . 'includes/flux.php';
 require_once ELITECAR_DIR . 'includes/frontal.php';
 
-// Activació: crea (o migra) la taula. Mateixa funció que a la v1.0.0.
+// Activació: crea (o migra) la taula.
 register_activation_hook( __FILE__, 'elitecar_crear_tabla_sentimientos' );
 add_action( 'plugins_loaded', 'elitecar_comprovar_esquema' );
 
-// Tasca 1: captura. Prioritat 10, com a la v1.0.0.
+// Tasca 1: captura.
 add_action( 'comment_post', 'elitecar_capturar_comentario', 10, 3 );
 
 // Tasques 3 i 4 en segon pla: s'executen quan la petició ja ha respost (vegeu flux.php).

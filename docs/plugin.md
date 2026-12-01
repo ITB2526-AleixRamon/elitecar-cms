@@ -36,9 +36,6 @@ estat `pendiente`. La v1.1.0 hi construeix les Tasques 2-4 **sense trencar res**
 - Les files que la v1.0.0 va deixar en `pendiente` es poden analitzar amb el botó
   **Processar pendents** de *Comentaris analitzats*.
 
-> La versió anterior d'aquest repositori (taula `elitecar_sentiment`, classes `ECS_*`) no es va
-> arribar a desplegar enlloc. S'ha substituït per aquesta, alineada amb el que hi ha a la MV.
-
 ## 3. Arquitectura del codi
 
 Un fitxer per tasca de l'enunciat, amb funcions amb prefix `elitecar_` (l'estil de la v1.0.0):
@@ -171,5 +168,5 @@ Cada canvi de prompt o etiquetes s'ha de comprovar amb la comparativa de models:
   Ollama aturat → `error` + cortesia → reprocés sense duplicar, migració d'una taula v1.0.0 amb una fila
   `pendiente`, validació d'un prompt sense `{text_usuari}`.
 
-> **No validat aquí:** el comportament amb un **model real** (encert, temps, to de les respostes).
-> Això s'ha de fer a la MV seguint `docs/proves-test.md` i és el que va a la memòria i al vídeo.
+Les proves amb el **model real** (encert, temps i to de les respostes) són a
+[`docs/proves-test.md`](proves-test.md), bloc D.

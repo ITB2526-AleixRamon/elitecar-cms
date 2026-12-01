@@ -23,3 +23,6 @@ model-comparison-*.csv
 .DS_Store
 .idea/
 .vscode/
+
+# Python
+__pycache__/
