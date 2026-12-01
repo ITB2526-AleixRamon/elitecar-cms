@@ -18,10 +18,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 MODE = os.environ.get("MOCK_MODE", "ok")
 DELAY = float(os.environ.get("MOCK_DELAY", "90"))
 KEYWORDS = [
-    ("enuig", r"vergony|indignat|fatal|inacceptable|enfadat|ràbia"),
-    ("malestar", r"decebut|trist|cansat|malament|lesió|dolor|preocupat"),
-    ("alegria", r"genial|increïble|gràcies|content|fantàstic|encantat|perfecte"),
-    ("sorpresa", r"no m'esperava|sorpr|de veritat\?|wow|inesperat"),
+    ("enuig", r"vergony|indignat|fatal|inacceptable|enfadat|ràbia|indignad|inaceptable|enfadad"),
+    ("malestar", r"decebut|trist|cansat|malament|dolor|preocupat|decepcionad|cansad|preocupad"),
+    ("alegria", r"genial|increïble|gràcies|content|fantàstic|encantat|perfecte|espectacular|mejorado|gracias|encantad"),
+    ("sorpresa", r"no m'esperava|sorpr|de veritat\?|wow|inesperat|no me esperaba|inesperad"),
 ]
 
 def classify(text):
