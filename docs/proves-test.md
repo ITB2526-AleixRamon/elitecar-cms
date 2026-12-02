@@ -2,7 +2,7 @@
 
 **Regla de les evidències.** Cada captura de terminal comença amb `whoami; hostname; date`. Les del
 navegador mostren la barra d'adreça i el rellotge del sistema. No s'editen.
-Nom de les captures: `<cas>-<descripció>.png` (p. ex. `P02-resposta-frontal.png`).
+Nom de les captures: `<cas>-<descripció>.png` (p. ex. `P02-frontal.png`).
 
 Totes les ordres, des de `cms/`. Per consultar la BBDD:
 
@@ -11,7 +11,7 @@ source .env
 docker compose exec db mariadb -u"$DB_USER" -p"$DB_PASSWORD" "$DB_NAME" -e "SELECT ..."
 ```
 
-(o phpMyAdmin a `http://127.0.0.1:8080` des del navegador de la MV).
+(o phpMyAdmin a `http://127.0.0.1:<PMA_PORT>` des del navegador de la MV: 8080 per defecte, 8090 a la MV CMS-Docker).
 
 ## A. Desplegament
 
@@ -24,7 +24,7 @@ docker compose exec db mariadb -u"$DB_USER" -p"$DB_PASSWORD" "$DB_NAME" -e "SELE
 | T05 | `docker compose exec wordpress id` | `uid=33(www-data)`: no és root |
 | T06 | `docker compose exec nginx nginx -t` | *syntax is ok* · *test is successful* |
 | T07 | `curl -kI http://localhost` i navegador a `https://localhost` | `301` cap a `https://`; web d'Elite CAR amb el candau (certificat autosignat) |
-| T08 | `ss -tlnp \| grep -E ':3306\|:11434\|:8080'` | Ni 3306 ni 11434; el 8080 només a `127.0.0.1` |
+| T08 | `ss -tlnp \| grep -E ':3306\|:11434\|:8080\|:8090'` | Ni 3306 ni 11434; el port de phpMyAdmin (`PMA_PORT`) només a `127.0.0.1` |
 
 ## B. Plugin (Tasques 1-4)
 

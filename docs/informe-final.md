@@ -4,7 +4,7 @@ Para terminar la práctica **sin depender del chat** (solo con SSH a la MV y Git
 `docs/checklist-lliurament.md`, `docs/proves-test.md` y `docs/dockerhub.md`. Lo que es **nuevo** respecto a
 esos documentos está marcado con **[nuevo]**.
 
-**Entrega:** jueves 3 de diciembre a las 00:00 → tenedlo todo subido el **miércoles por la noche**.
+**Entrega:** jueves 3 de diciembre a las 23:59 → objetivo: todo subido a las **21:30** del jueves.
 
 ---
 
@@ -55,7 +55,7 @@ docker compose ps -a
 docker compose exec ollama ollama list   # debe salir llama3.2:1b
 ```
 
-**[nuevo]** En la MV usáis un override local que publica phpMyAdmin en **`127.0.0.1:8090`** en lugar de 8080: en vuestra MV, phpMyAdmin es `http://127.0.0.1:8090`. Si el override está en un fichero aparte, añadid `-f` con él en cada `docker compose`. En la memoria explicad el motivo (puerto 8080 ocupado) en una línea.
+**[nuevo]** El puerto de phpMyAdmin ahora sale del `.env` (`PMA_PORT`, 8080 por defecto). En vuestra MV poned `PMA_PORT=8090` en `cms/.env`, quitad el override local si solo servía para eso y comprobad con `docker compose port phpmyadmin 80` → `127.0.0.1:8090`. En la memoria explicad el motivo (puerto 8080 ocupado) en una línea.
 
 Si `llama3.2:1b` no aparece: `docker compose exec ollama ollama pull llama3.2:1b`.
 
@@ -237,9 +237,8 @@ Preparación: calentamiento hecho (B4), modo **Al moment**, una ventana de incó
 | El modelo clasifica o responde mal en el vídeo | Calentamiento + usar frases claras. Si sigue flojo, probar `gemma2:2b` (B7) y cambiarlo en el panel. Explicad la limitación con datos (bloque D): es un 1B en CPU |
 | Respuestas genéricas o con «Estimados deportistas» | Revisarlas antes de grabar; enseñar en el vídeo que el tono se cambia desde el panel |
 | La MV de ISARD va lenta o se cae | El enunciado permite grabar la demo fuera de ISARD: mismo `cms/` en un portátil con Docker (≥ 8 GB de RAM) |
-| Puntos de HA (3.1, 3.2) y reunión (4.2) siguen en la rúbrica | **Preguntad al profesor** cómo se reparten ahora, y pedid el texto completo de 1.1, 2.1 y 4.3 |
 | Docker Hub pide verificar el correo o 2FA | Hacedlo hoy; usad un token, no la contraseña |
-| Entrega jueves 00:00 | Objetivo: todo en Classroom el **miércoles por la noche**. Orden si falta tiempo: capturas T/P/D → vídeo → memoria → tag y release |
+| Entrega jueves 23:59 | Objetivo: todo en Classroom el **jueves a las 21:30**. Orden si falta tiempo: capturas T/P/D → vídeo → memoria → tag y release |
 
 ---
 
@@ -267,7 +266,7 @@ En el panel: **Sentiment IA → Comentaris analitzats** enseña el estado y el e
 | --- | --- | --- | --- |
 | `permission denied while trying to connect to the Docker daemon socket` | Vuestro usuario no está en el grupo `docker` | `id` (no sale `docker`) | `sudo usermod -aG docker $USER`, cerrar la sesión SSH y volver a entrar. Mientras tanto, `sudo docker compose …` |
 | `no configuration file provided: not found` | Estáis fuera de `cms/` | `pwd` | `cd ~/elitecar-cms/cms` |
-| `Bind for 0.0.0.0:80 (o :443, :8080) failed: port is already allocated` | Otro stack o servicio usa el puerto | `sudo ss -tlnp \| grep -E ':80 \|:443 \|:8080 '` y `docker ps` | Parad el otro stack (`docker stop <contenedor>`) o, para phpMyAdmin, usad el override local en `127.0.0.1:8090` |
+| `Bind for 0.0.0.0:80 (o :443, :8080) failed: port is already allocated` | Otro stack o servicio usa el puerto | `sudo ss -tlnp \| grep -E ':80 \|:443 \|:8080 '` y `docker ps` | Parad el otro stack (`docker stop <contenedor>`) o, para phpMyAdmin, cambiad `PMA_PORT` en `cms/.env` (8090 en vuestra MV) |
 | `apt update` se queda colgado o falla | La red de la MV solo deja salir por HTTPS (o hay proxy) | `curl -sI https://deb.debian.org` | No hace falta `apt` para nada de la práctica: todo va en contenedores. Si necesitáis `php` para los tests, ejecutadlos en cualquier otra máquina con PHP 8 |
 | `.env` con valores `CANVIAR` y `preparar.sh` se para | Falta rellenar el `.env` | `grep CANVIAR .env` | `nano .env`, cambiar los valores y volver a ejecutar `./preparar.sh` |
 | WordPress `unhealthy` o web en 502 | PHP-FPM no arranca o no llega a la BBDD | `docker compose logs --tail=80 wordpress` y `docker compose ps db` | Revisad `DB_*` del `.env`. Si cambiasteis la contraseña después de crear la BBDD, MariaDB conserva la antigua: volved a poner la de antes |
