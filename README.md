@@ -21,7 +21,7 @@ una resposta. Cap text surt dels servidors d'Elite CAR (requisit RGPD de la Part
 
 ## Requisits
 
-Docker Engine amb Compose v2, 4 vCPU i 8 GB de RAM (Ollama i el model fan servir fins a 3 GB). Sense GPU.
+Docker Engine amb Compose v2, 4 vCPU i 8 GB de RAM (la MV de test en té 7,8 útils) (Ollama i el model fan servir fins a 3 GB). Sense GPU.
 
 ## Arrencada ràpida (MV de test)
 
@@ -33,7 +33,7 @@ docker compose logs -f ollama-init  # primera vegada: descàrrega del model
 ```
 
 - Web: `https://localhost` (certificat autosignat) · Administració: **Sentiment IA**
-- phpMyAdmin: `http://127.0.0.1:8080`, només des de la mateixa MV
+- phpMyAdmin: `http://127.0.0.1:8080` (o el port de `PMA_PORT` al `.env`; a la MV CMS-Docker, 8090), només des de la mateixa MV
 - Imatge publicada: `https://hub.docker.com/r/<usuari>/elitecar-wordpress` (etiquetes `1.1.0` i `latest`)
 
 Comprovació ràpida del plugin, sense Docker: `php tests/run-unit-tests.php` (32 proves).

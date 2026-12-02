@@ -99,6 +99,8 @@ sequenceDiagram
 | `ms_analisis`, `ms_respuesta` | int | 1.1.0 | Latència de cada crida (justifica la tria del model) |
 | `error`, `fecha_actualizacion` | | 1.1.0 | Motiu de l'última fallada i darrer canvi |
 
+Els valors d'`estado` es desen en castellà, com els de la v1.0.0 (`pendiente`), i el panell els mostra en català: `pendiente` → pendent · `analizado` → analitzat · `respondido` → respost · `omitido` → omès · `error` → error. Per això una captura de phpMyAdmin i una del panell diuen el mateix amb paraules diferents.
+
 No es desa ni el correu ni la IP de l'autor: només el que cal (minimització, art. 5 RGPD).
 
 ## 4. Decisions tècniques i casos límit

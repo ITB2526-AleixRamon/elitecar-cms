@@ -1,6 +1,6 @@
 # Checklist de entrega AP04 (lo que queda, en orden)
 
-Entrega: **jueves 3 de diciembre, 00:00** (en la práctica, miércoles por la noche).
+Entrega: **jueves 3 de diciembre, 23:59** (Classroom). Objetivo: subirlo a las 21:30.
 
 ## Qué ha cambiado en el enunciado (aviso del profesor)
 
