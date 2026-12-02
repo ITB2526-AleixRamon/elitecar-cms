@@ -6,7 +6,7 @@ Entrega: **jueves 3 de diciembre, 23:59** (Classroom). Objetivo: subirlo a las 2
 
 - **Fuera:** despliegue en alta disponibilidad (Ejercicio 3) y vídeo de la reunión con el cliente (Ejercicio 4.B). Se han quitado del repo los ficheros de HA; siguen en el historial de git por si queréis citarlos como trabajo futuro.
 - **Nuevo:** subir la imagen Docker a **Docker Hub** (Ejercicio 2 · Tarea 1). Guía: `docs/dockerhub.md`.
-- La rúbrica que tenemos todavía incluye 3.1, 3.2 y 4.2. **Preguntad al profesor cómo se reparten ahora esos puntos** (y pedidle el texto completo de 1.1, 2.1 y 4.3, que está cortado).
+- Confirmado por anuncio en Classroom: en el enunciado y la memoria, el Ejercicio 3 y el 4.B se marcan como «No cal». Docker Hub es **obligatorio**.
 
 ## Reglas para TODAS las evidencias
 

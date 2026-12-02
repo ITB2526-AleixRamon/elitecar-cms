@@ -237,7 +237,6 @@ Preparación: calentamiento hecho (B4), modo **Al moment**, una ventana de incó
 | El modelo clasifica o responde mal en el vídeo | Calentamiento + usar frases claras. Si sigue flojo, probar `gemma2:2b` (B7) y cambiarlo en el panel. Explicad la limitación con datos (bloque D): es un 1B en CPU |
 | Respuestas genéricas o con «Estimados deportistas» | Revisarlas antes de grabar; enseñar en el vídeo que el tono se cambia desde el panel |
 | La MV de ISARD va lenta o se cae | El enunciado permite grabar la demo fuera de ISARD: mismo `cms/` en un portátil con Docker (≥ 8 GB de RAM) |
-| Puntos de HA (3.1, 3.2) y reunión (4.2) siguen en la rúbrica | **Preguntad al profesor** cómo se reparten ahora, y pedid el texto completo de 1.1, 2.1 y 4.3 |
 | Docker Hub pide verificar el correo o 2FA | Hacedlo hoy; usad un token, no la contraseña |
 | Entrega jueves 23:59 | Objetivo: todo en Classroom el **jueves a las 21:30**. Orden si falta tiempo: capturas T/P/D → vídeo → memoria → tag y release |
 
